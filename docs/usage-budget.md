@@ -1,6 +1,6 @@
 # Concierge usage budget
 
-The Hetzner service reserves usage before every Venice call. Tool follow-up calls
+The RepoBox service reserves usage before every Venice call. Tool follow-up calls
 use the same budget. The default limit is 200 calls and 2,000,000 volume units
 per 24 hours. The period starts with database creation. The next period starts
 with the first check after expiry. This is a fixed period, not a rolling window.
@@ -26,7 +26,7 @@ access. Full synchronous commits preserve reservations across process restarts.
 Concurrent processes must use the same database path. Failed and cancelled calls
 keep their full reservation. No automatic provider retry occurs.
 
-Production uses `/home/xiko/concierge-deploy/usage.sqlite`, mode 0600. The systemd
+Production uses `/home/fran/concierge-deploy/usage.sqlite`, mode 0600. The systemd
 unit uses umask 0077. Do not delete, replace, or restore this database during an
 artifact rollback. A missing database creates a new allowance. Back up state only
 with a SQLite-aware backup process. A corrupt or unwritable database fails closed.
@@ -69,7 +69,7 @@ delivery but before acknowledgement can therefore require owner recovery.
 Inspect counters with:
 
 ```sh
-node scripts/budget-status.mjs /home/xiko/concierge-deploy/usage.sqlite
+/opt/concierge-runtime/node /home/fran/concierge-deploy/budget-status.mjs /home/fran/concierge-deploy/usage.sqlite
 ```
 
 Before clearing a provider pause, restore the Venice allowance or access. Stop
@@ -86,8 +86,7 @@ Restart the service and check `/ready`. There is no public reset endpoint.
 check the origin boundary, proxy-path rejection, budget refusal, and truthful
 provider failure. Existing capability tests preserve server-owned prompts and
 tool allowlists. Browser origins outside `ALLOWED_ORIGINS` are rejected before
-request processing. CORS is not authentication. The firewall still restricts
-port 3360 to the repo.box proxy. Public routes remain under `/concierge/*` on the
+request processing. CORS is not authentication. The origin binds only to RepoBox loopback on port 3360. Public routes remain under `/concierge/*` on the
 three approved hosts. No generic model endpoint is added.
 
 `scripts/check-operations-alert.ts` makes a controlled test with a temporary
@@ -96,12 +95,13 @@ deduplication. It makes no provider requests. Build it with esbuild and run it
 through systemd with the service's existing EnvironmentFile. Do not copy or
 print credentials. Its only output is acknowledgement counts and test status.
 
-After test, lint, and build gates pass, commit and push. Build the deploy bundle
-after the commit. Use `scripts/deploy-budget.sh --apply`. This script backs up
-artifacts only. It preserves the credential file and the budget database. It
-keeps Hetzner serving port 3360 and checks all three retained public paths.
-It restores artifacts and its drop-in on verification failure. It does not edit
-Caddy, migrate the service, or retire the Hetzner service.
+After test, lint, and build gates pass, commit and push. Refresh only the
+artifact files in the existing RepoBox deployment, preserve its private
+configuration and usage database, and restart RepoBox concierge.service.
+Use Node 24.18.0 at /opt/concierge-runtime/node. See docs/rollback.md and
+docs/repobox-migration.md for the current deployment, origin-validation and
+rollback rules. scripts/deploy-budget.sh is a historical Ocean-only helper;
+Ocean concierge.service is stopped and disabled after migration.
 
 Venice status classification follows the provider's
 [chat API reference](https://github.com/veniceai/skills/blob/main/skills/venice-chat/SKILL.md).
